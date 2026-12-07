@@ -1,13 +1,13 @@
-# Tesla-P4CAN-Ultra (`v3.42.0-Ultra`)
+# Tesla-P4CAN-Ultra (`v3.43.0-Ultra`)
 
 > **Freedom404** · Developer: **lipanlp**
 > 基于 ESP32-P4 + 3× SN65HVD230（原生三路 TWAI CAN）的特斯拉车控与辅助驾驶增强固件。
 
 ---
 
-## 核心功能与本版强化（v3.42.0-Ultra）
+## 核心功能与本版强化（v3.43.0-Ultra）
 
-1. **Ultra 专属强化套件（v3.42.0-Ultra · 实车 DBC 全量校准版）**
+1. **Ultra 专属强化套件（v3.43.0-Ultra · 实车 DBC 全量校准版）**
    - **全屏 HUD 副屏仪表盘**（`ultra_hud_drag.h`）：手机横屏 OLED 纯黑防眩光液晶仪表，5 Hz 零延迟显示车速、P/R/N/D 挡位、左右转向灯、双向充放电能量条、AP/NOA 光环、Kickdown 标志、SOC/电芯温度，内置常亮 WakeLock 与一键「左右眨眼」按钮。
    - **Dragy 平替：0–100 弹射加速计时器**（`ultra_hud_drag.h`）：基于 50 Hz 车速 `0x257` + 微秒级硬件定时器，自动测 `0–60` / `0–100` / `60–120 km/h` 与峰值功率（kW / 匹），实时绘制速度-时间加速曲线并 NVS 保存历史最佳。
    - **「左右眨眼」礼貌致谢（Wink Thank-You）**（`ultra_wink_wiper.h`）：基于已验证转向灯通道交替闪烁 `左→右→左→右` 并自动收尾关灯，支持 1–3 轮与 360/460/580 ms 节奏可调。
@@ -57,7 +57,7 @@
 ## 成品固件与编译
 
 ### 直接刷入成品 OTA 固件
-* `firmware/Tesla-P4CAN-Ultra-v3.42.0-zhCN-C5-ota.bin`：适用于 **ESP32-P4 (rev v3.x) + ESP32-C5**（32MB Flash）的中文版网页 OTA 升级包。
+* `firmware/Tesla-P4CAN-Ultra-v3.43.0-zhCN-C5-ota.bin`：适用于 **ESP32-P4 (rev v3.x) + ESP32-C5**（32MB Flash）的中文版网页 OTA 升级包。
 * 刷入方式：P 挡连接模块热点 `P4-CAN-XXXX` → 浏览器访问 `http://192.168.4.1` → **`设置 → 固件更新`** → 上传 `.bin` 即可自动重启完成升级。
 
 ### 从源码编译（Arduino-ESP32 `3.3.12`）

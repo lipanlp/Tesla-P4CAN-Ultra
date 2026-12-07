@@ -86,11 +86,14 @@ static volatile uint32_t uKdPreemptLastMs = 0;
 
 // Session-only track/offroad/boost (never persisted for safety)
 // Traction control is sent via verified P4_BODY 0x293 UI_chassisControl (bits 2..4):
-//   0=Normal, 1=Slip Start, 5=Dyno/ESP-Off, 6=Off-Road Assist (AWD)
+//   0=Normal, 1=Slip Start (free on/off anytime!), 5=Dyno/ESP-Off (P-gear only, latched),
+//   6=Off-Road Assist (AWD only).
 // Live Drive-Inverter confirmation is read back from P4_BODY 0x2B6 (bits 4..6).
+static volatile bool     uSlipStartOn = false;
 static volatile bool     uOffroadOn = false;
 static volatile bool     uEspOffOn = false;
 static volatile bool     uBoostOn = false;
+static volatile uint32_t uTcRestoreUntilMs = 0; // send explicit mode=0 for 3 s when disabling
 static volatile uint8_t  uDiTcMode = 255;       // 0..6 from 0x2B6, 255=not seen
 static uint8_t           u293LastTx[8] = {};
 static volatile uint32_t u293LastTxMs = 0;
@@ -132,15 +135,28 @@ static bool ultraDriveSaveKickdown(bool on, uint8_t preset, bool bst) {
   return ok;
 }
 
-static void ultraDriveSetModes(int offroad, int espOff, int boost) {
+static void ultraDriveSetModes(int slipStart, int offroad, int espOff, int boost) {
+  const uint32_t now = (uint32_t)millis();
   portENTER_CRITICAL(&ultraDrvMux);
+  const bool wasTc = uSlipStartOn || uOffroadOn || uEspOffOn;
+  if (slipStart >= 0) {
+    uSlipStartOn = (slipStart != 0);
+    if (uSlipStartOn) { uOffroadOn = false; uEspOffOn = false; }
+  }
   if (offroad >= 0) {
     uOffroadOn = (offroad != 0);
-    if (uOffroadOn) uEspOffOn = false;
+    if (uOffroadOn) { uSlipStartOn = false; uEspOffOn = false; }
   }
   if (espOff >= 0) {
     uEspOffOn = (espOff != 0);
-    if (uEspOffOn) uOffroadOn = false;
+    if (uEspOffOn) { uSlipStartOn = false; uOffroadOn = false; }
+  }
+  const bool nowTc = uSlipStartOn || uOffroadOn || uEspOffOn;
+  if (wasTc && !nowTc) {
+    // Explicitly send TC_NORMAL_SELECTED (0) for 3 s to request clean exit
+    uTcRestoreUntilMs = now + 3000u;
+  } else if (nowTc) {
+    uTcRestoreUntilMs = 0u;
   }
   if (boost >= 0) {
     uBoostOn = (boost != 0);
@@ -329,9 +345,11 @@ static void ultraDriveObserve(uint8_t bus, uint32_t id, uint8_t dlc,
     portENTER_CRITICAL(&ultraDrvMux);
     const bool isEcho = (u293LastTxMs != 0u && (uint32_t)(ms - u293LastTxMs) <= 120u &&
                          memcmp(data, u293LastTx, 6u) == 0);
-    const bool off = uOffroadOn, esp = uEspOffOn;
+    const bool slip = uSlipStartOn, off = uOffroadOn, esp = uEspOffOn;
+    const bool restoring = (uTcRestoreUntilMs != 0u && (int32_t)(uTcRestoreUntilMs - ms) > 0);
+    if (uTcRestoreUntilMs != 0u && !restoring) uTcRestoreUntilMs = 0u;
     portEXIT_CRITICAL(&ultraDrvMux);
-    if (isEcho || (!off && !esp)) return;
+    if (isEcho || (!slip && !off && !esp && !restoring)) return;
 
     // Never override traction control during AP or Summon
     portENTER_CRITICAL(&stateMux);
@@ -339,8 +357,8 @@ static void ultraDriveObserve(uint8_t bus, uint32_t id, uint8_t dlc,
     portEXIT_CRITICAL(&stateMux);
     if (apOrSummon) return;
 
-    const uint8_t targetTc = off ? 6u : 5u; // 6=Off-Road Assist (AWD), 5=Dyno/ESP-Off
-    if (((data[0] >> 2) & 0x07u) == targetTc) return;
+    const uint8_t targetTc = slip ? 1u : off ? 6u : esp ? 5u : 0u;
+    if (!restoring && ((data[0] >> 2) & 0x07u) == targetTc) return;
 
     if (!canTxBarrierMutex || xSemaphoreTake(canTxBarrierMutex, 0) != pdTRUE) return;
     if (!canTxAdministrativeHold && !canUsbPassive() && p4CanAllRunning() &&
@@ -440,7 +458,7 @@ static String ultraDriveStatsJson() {
     const uint32_t el = (uint32_t)(now - uKdHoldStartMs);
     holdRemMs = el < lim ? (lim - el) : 0u;
   }
-  const bool off = uOffroadOn, esp = uEspOffOn, bst = uBoostOn;
+  const bool slip = uSlipStartOn, off = uOffroadOn, esp = uEspOffOn, bst = uBoostOn;
   const uint8_t diTc = uDiTcMode;
   const uint32_t tx293 = u293TxOk;
   portEXIT_CRITICAL(&ultraDrvMux);
@@ -470,6 +488,7 @@ static String ultraDriveStatsJson() {
   jw.u32("speedKph", kph);
   jw.u32("gear", gear);
   jw.u32("kdTriggers", trig);
+  jw.boolean("slipStart", slip);
   jw.boolean("offroad", off);
   jw.boolean("espOff", esp);
   jw.boolean("boost", bst);

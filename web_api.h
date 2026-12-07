@@ -4622,12 +4622,13 @@ static void httpUltraDriveUpdate(){
     if(server.hasArg("kdPreset")) preset=(uint8_t)constrain(server.arg("kdPreset").toInt(),0,2);
     if(!ultraDriveSaveKickdown(on,preset,bst)){server.send(503,"application/json","{\"error\":\"save-failed\"}");return;}
   }
-  int off=-1, esp=-1, bst=-1;
+  int slip=-1, off=-1, esp=-1, bst=-1;
   bool b=false;
+  if(server.hasArg("slipStart")&&httpBoolArg("slipStart",b)) slip=b?1:0;
   if(server.hasArg("offroad")&&httpBoolArg("offroad",b)) off=b?1:0;
   if(server.hasArg("espOff")&&httpBoolArg("espOff",b)) esp=b?1:0;
   if(server.hasArg("boost")&&httpBoolArg("boost",b)) bst=b?1:0;
-  if(off>=0||esp>=0||bst>=0) ultraDriveSetModes(off,esp,bst);
+  if(slip>=0||off>=0||esp>=0||bst>=0) ultraDriveSetModes(slip,off,esp,bst);
   server.send(200,"application/json",ultraDriveStatsJson());
 }
 static void httpUltraBatteryStats(){ultraWifiTouch();server.send(200,"application/json",ultraBatteryStatsJson());}
