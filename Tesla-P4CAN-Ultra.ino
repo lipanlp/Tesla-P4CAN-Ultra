@@ -79,7 +79,7 @@
 #include "text_format_arduino.h"
 #include "json_writer_arduino.h"
 
-#define FW_VERSION "v3.44.0-Ultra"
+#define FW_VERSION "v3.45.0-Ultra"
 
 #include "continuous_ap_fsm_pure.h"
 #include "p4can_core_state.h"
@@ -99,6 +99,7 @@
 #include "ultra_wink_wiper.h"
 #include "ultra_fast_boot.h"
 #include "ultra_board_diag.h"
+#include "ultra_ambient_ble.h"
 #include "web_api.h"
 #include "can_runtime.h"
 #include "can_usb_logger_task.h"
@@ -278,6 +279,7 @@ void setup() {
   ultraStrobeLoad();
   ultraDragLoad();
   ultraWinkWiperLoad();
+  ultraAmbientLoad();
   lightingSettingsLoad();
   continuousApControlLoad();
   nagCfgLoad();
@@ -406,6 +408,7 @@ void setup() {
   }
 
   P4CAN_SERIAL_PRINTLN("BOOT OK");
+  ultraAmbientStartTask();
   canUsbStartTask();
   __atomic_fetch_add(&canUsbControllerEpoch, 1U, __ATOMIC_RELAXED);
 }

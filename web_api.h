@@ -4684,6 +4684,93 @@ static void httpUltraDragControl(){ultraWifiTouch();ultraDragControl(server.arg(
 static void httpUltraWinkWiperStats(){ultraWifiTouch();server.send(200,"application/json",ultraWinkWiperStatsJson());}
 static void httpUltraBoardStats(){ultraWifiTouch();server.send(200,"application/json",ultraBoardStatsJson());}
 static void httpUltraBoardClear(){ultraWifiTouch();(void)ultraBoardClearLog();server.send(200,"application/json",ultraBoardStatsJson());}
+static void httpUltraAmbientStats(){ultraWifiTouch();server.send(200,"application/json",ultraAmbientStatsJson());}
+static void httpUltraAmbientScan(){ultraWifiTouch();uAmbScanRequested=true;server.send(200,"application/json",ultraAmbientStatsJson());}
+static void httpUltraAmbientUpdate(){
+  ultraWifiTouch();
+  bool hasEn=false, vEn=false, hasPwr=false, vPwr=false, hasRel=false, vRel=false;
+  bool hasMode=false; uint8_t vMode=0;
+  bool hasCol=false; uint8_t vR=0, vG=0, vB=0;
+  bool hasBri=false; uint8_t vBri=70;
+  bool hasEff=false; uint8_t vEff=0x89;
+  bool hasSpd=false; uint8_t vSpd=50;
+  bool hasAp=false, vAp=true, hasKd=false, vKd=true, hasTrn=false, vTrn=true, hasGr=false, vGr=true, hasSlp=false, vSlp=true;
+  bool doUnbind=false, hasBind=false;
+  char bindMac[20]={}, bindName[32]={};
+  uint8_t bindType=0;
+
+  if(server.hasArg("enabled")&&httpBoolArg("enabled",vEn)) hasEn=true;
+  if(server.hasArg("power")&&httpBoolArg("power",vPwr)) hasPwr=true;
+  if(server.hasArg("release")&&httpBoolArg("release",vRel)) hasRel=true;
+  if(server.hasArg("mode")){ vMode=(server.arg("mode").toInt()==1)?1u:0u; hasMode=true; }
+  if(server.hasArg("color")){
+    String hx=server.arg("color"); hx.trim();
+    if(hx.startsWith("#")) hx.remove(0,1);
+    if(hx.length()==6){
+      char *endp=nullptr;
+      const unsigned long rgb=strtoul(hx.c_str(),&endp,16);
+      if(endp&&*endp=='\0'){
+        vR=(uint8_t)((rgb>>16)&0xFFu); vG=(uint8_t)((rgb>>8)&0xFFu); vB=(uint8_t)(rgb&0xFFu);
+        hasCol=true;
+      }
+    }
+  }
+  if(server.hasArg("bri")){ vBri=(uint8_t)constrain(server.arg("bri").toInt(),0,100); hasBri=true; }
+  if(server.hasArg("effect")){ vEff=(uint8_t)constrain(server.arg("effect").toInt(),0x80,0x9F); hasEff=true; }
+  if(server.hasArg("speed")){ vSpd=(uint8_t)constrain(server.arg("speed").toInt(),0,100); hasSpd=true; }
+  if(server.hasArg("syncAp")&&httpBoolArg("syncAp",vAp)) hasAp=true;
+  if(server.hasArg("syncKd")&&httpBoolArg("syncKd",vKd)) hasKd=true;
+  if(server.hasArg("syncTurn")&&httpBoolArg("syncTurn",vTrn)) hasTrn=true;
+  if(server.hasArg("syncGear")&&httpBoolArg("syncGear",vGr)) hasGr=true;
+  if(server.hasArg("syncSleep")&&httpBoolArg("syncSleep",vSlp)) hasSlp=true;
+  bool tmpUnbind=false;
+  if(server.hasArg("unbind")&&httpBoolArg("unbind",tmpUnbind)&&tmpUnbind) doUnbind=true;
+  if(server.hasArg("bindMac")){
+    String bm=server.arg("bindMac"); bm.trim();
+    if(bm.length()>=11 && bm.length()<sizeof(bindMac)){
+      strncpy(bindMac,bm.c_str(),sizeof(bindMac)-1);
+      String bn=server.hasArg("bindName")?server.arg("bindName"):String("LED");
+      bn.trim();
+      strncpy(bindName,bn.c_str(),sizeof(bindName)-1);
+      bindType=(uint8_t)(server.hasArg("bindType")&&server.arg("bindType").toInt()!=0?1u:0u);
+      hasBind=true;
+    }
+  }
+
+  const bool saveNeeded=hasEn||hasPwr||hasMode||hasCol||hasBri||hasEff||hasSpd||hasAp||hasKd||hasTrn||hasGr||hasSlp||doUnbind||hasBind;
+  const bool preview=hasMode||hasCol||hasBri||hasEff||hasSpd;
+  const bool needReconn=doUnbind||hasBind;
+  const uint32_t previewUntil=(uint32_t)millis()+6000u;
+
+  portENTER_CRITICAL(&uAmbMux);
+  if(hasEn){ uAmbEnabled=vEn; if(vEn) uAmbReleased=false; }
+  if(hasPwr) uAmbPower=vPwr;
+  if(hasRel) uAmbReleased=vRel;
+  if(hasMode) uAmbMode=vMode;
+  if(hasCol){ uAmbR=vR; uAmbG=vG; uAmbB=vB; uAmbMode=0u; }
+  if(hasBri) uAmbBri=vBri;
+  if(hasEff){ uAmbEffect=vEff; uAmbMode=1u; }
+  if(hasSpd) uAmbSpeed=vSpd;
+  if(hasAp) uAmbSyncAp=vAp;
+  if(hasKd) uAmbSyncKd=vKd;
+  if(hasTrn) uAmbSyncTurn=vTrn;
+  if(hasGr) uAmbSyncGear=vGr;
+  if(hasSlp) uAmbSyncSleep=vSlp;
+  if(doUnbind){ uAmbMac[0]='\0'; uAmbName[0]='\0'; uAmbAddrType=0u; }
+  if(hasBind){
+    strncpy(uAmbMac,bindMac,sizeof(uAmbMac)-1); uAmbMac[sizeof(uAmbMac)-1]='\0';
+    strncpy(uAmbName,bindName,sizeof(uAmbName)-1); uAmbName[sizeof(uAmbName)-1]='\0';
+    uAmbAddrType=bindType;
+    uAmbEnabled=true; uAmbReleased=false;
+  }
+  if(preview) uAmbManualPreviewEnd=previewUntil;
+  uAmbForceSync=true;
+  if(needReconn) uAmbBleDropped=true;
+  portEXIT_CRITICAL(&uAmbMux);
+
+  if(saveNeeded) (void)ultraAmbientSaveConfig();
+  server.send(200,"application/json",ultraAmbientStatsJson());
+}
 static void httpUltraWinkWiperUpdate(){
   ultraWifiTouch();
   const String act=server.arg("action");
@@ -6717,6 +6804,9 @@ static void webTask(void *arg) {
     server.on("/api/ultra/drag/control",HTTP_POST,httpUltraDragControl);
     server.on("/api/ultra/wink-wiper/stats",HTTP_GET,httpUltraWinkWiperStats);
     server.on("/api/ultra/wink-wiper/update",HTTP_POST,httpUltraWinkWiperUpdate);
+    server.on("/api/ultra/ambient/stats",HTTP_GET,httpUltraAmbientStats);
+    server.on("/api/ultra/ambient/scan",HTTP_POST,httpUltraAmbientScan);
+    server.on("/api/ultra/ambient/update",HTTP_POST,httpUltraAmbientUpdate);
     server.on("/api/smartshift/stats",HTTP_GET,httpGearShiftStatus);
     server.on("/api/smartshift/update",HTTP_POST,httpGearShiftConfig);
     server.on("/api/fsd/stats", HTTP_GET, httpFsdSettingsStats);
