@@ -772,6 +772,7 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
   const ultraInsp={ok:true,active:true,total:128,count:6,frames:[[1000,1,0x331,6,'1B00A204C810'],[1050,1,0x3DB,8,'014A2B1C3D4E5F02'],[1080,1,0x309,8,'014A2B1C3D4E5F00'],[1100,0,0x249,4,'9B110000'],[1120,1,0x331,6,'1B00A205C810'],[1150,2,0x132,8,'A88948FF00000000']]};
   const ultraDrag={ok:true,state:'done',speedKphX10:0,t060Ms:2380,t0100Ms:4420,t60120Ms:3850,peakKwX10:2185,maxKphX10:1240,pb060Ms:2310,pb0100Ms:4320,pb60120Ms:3790,pbPeakKwX10:2210,curve:[[0,15],[400,140],[800,260],[1200,370],[1600,470],[2000,550],[2400,610],[2800,700],[3200,790],[3600,870],[4000,940],[4420,1000],[5200,1110],[6230,1200]]};
   const ultraWw={ok:true,winkCycles:2,winkStepMs:650,winkRunning:false,winkTriggered:2,wiperOff:true,wiperAlways:false,wiperPaused:false,apActive:true,wiperLastReq:0,wiperSuppressed:14};
+  const ultraBoard={ok:true,tempValid:true,chipTempC:46.4,chipPeakC:49.8,thermalLevel:0,tempRange:'-10..80°C',fastBootHit:true,snapshotReady:true,bootCanUs:4100,bootPrimeUs:4900,bootPrimeOk:true,bootFullSetupUs:38200,resetReasonCode:1,resetReasonName:'正常上电 (冷启动)',resetSeverity:0,bootCount:28,uptimeSec:1420,freeHeapKb:248,minFreeHeapKb:214,psramFreeKb:28672,records:[{seq:28,reasonCode:1,reason:'正常上电 (冷启动)',severity:0,fastBoot:true,primeOk:true,canMs:4.1,primeMs:4.9,prevValid:false,prevUptimeSec:0,prevTempC:null,prevHeapKb:0,curHeapKb:256},{seq:27,reasonCode:3,reason:'软件重启 (主动/OTA)',severity:1,fastBoot:false,primeOk:true,canMs:42.8,primeMs:43.6,prevValid:true,prevUptimeSec:2840,prevTempC:51.2,prevHeapKb:232,curHeapKb:254},{seq:26,reasonCode:9,reason:'供电欠压 (Brownout)',severity:2,fastBoot:true,primeOk:true,canMs:4.3,primeMs:5.1,prevValid:true,prevUptimeSec:612,prevTempC:66.8,prevHeapKb:226,curHeapKb:255}]};
   const preheat={ok:true,enabled:true,supported:true,targetC:40,txOk:1200,txFail:0};
   const thermalDemoStart=Date.now();let thermalDemoMode='auto';
   window.__p4DemoThermalMode=value=>{if(['auto','bypass','ambient','series','parallel','off'].includes(value))thermalDemoMode=value;if(typeof fetchPreheat==='function')fetchPreheat();};
@@ -871,6 +872,13 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
       if(path.endsWith('/update')){const a=params.get('action');if(a==='wink'){ultraWw.winkRunning=true;ultraWw.winkTriggered++;setTimeout(()=>{ultraWw.winkRunning=false;},ultraWw.winkCycles*2*ultraWw.winkStepMs+300);}if(params.has('winkCycles'))ultraWw.winkCycles=Number(params.get('winkCycles'));if(params.has('winkStepMs'))ultraWw.winkStepMs=Number(params.get('winkStepMs'));if(params.has('wiperOff'))ultraWw.wiperOff=params.get('wiperOff')==='1';if(params.has('wiperAlways'))ultraWw.wiperAlways=params.get('wiperAlways')==='1';}
       return send(ultraWw);
     }
+    if(path.startsWith('/api/ultra/board/')){
+      if(path.endsWith('/clear')){ultraBoard.records=[];}
+      ultraBoard.uptimeSec=Math.floor((Date.now()-thermalDemoStart)/1000)+120;
+      ultraBoard.chipTempC=Number((46.2+Math.sin(Date.now()/9000)*1.6).toFixed(1));
+      if(ultraBoard.chipTempC>ultraBoard.chipPeakC)ultraBoard.chipPeakC=ultraBoard.chipTempC;
+      return send(ultraBoard);
+    }
     if(path.startsWith('/api/preheat/')){if(path.endsWith('/set')){update(preheat);if(params.has('enabled'))preheat.enabled=params.get('enabled')==='1';}return send(simulatedPreheat());}
     if(path==='/api/profile/select'){
       const url=new URL(location.href);url.searchParams.set('previewModel',params.get('profile'));url.searchParams.set('previewTopology',params.get('topology'));url.searchParams.set('previewTurn',params.get('turn'));setTimeout(()=>location.assign(url.href),200);return send({ok:true,rebooting:true});
@@ -899,7 +907,7 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
     if(path.startsWith('/api/lab/driver-window/'))return send({ok:true,supported:model!==6&&topology===2,available:topology===2,pending:false,framesSent:0,requests:0,completed:0,txOk:0,txFail:0,blocked:0,availability:'READY',lastResult:'DEMO'});
     if(path==='/api/nag/h-profile/stats')return send({ok:true,config:{},presets:[],editable:true});
     if(path==='/api/ota/status')return send({ok:true,busy:false,state:'IDLE'});
-    if(path==='/api/sys'||path==='/api/system/stats')return send({fwVersion:'v3.43.0-Ultra (模拟)',uptime:125000,freeHeap:180000});
+    if(path==='/api/sys'||path==='/api/system/stats')return send({fwVersion:'v3.44.0-Ultra (模拟)',uptime:125000,freeHeap:180000});
     if(/\.(csv|txt|bin)$/.test(path))return new Response(path.endsWith('.csv')?'timestamp,bus,id,data\n0,DEMO,0x339,0000000000000000\n':'Offline demo — no vehicle data',{status:200});
 
     if(routePath==='/api/profile/status')return send(profile);
@@ -947,11 +955,13 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
     if(routePath==='/api/r79/stats')return send(r79);
     if(routePath==='/api/snapshot'){
       const groups=u.searchParams.get('groups');
-      if(groups==='home-fast')return send({fast:homeFast,...(u.searchParams.has('slow')?{slow:homeSlow}:{})});
+      const boardPill={tempValid:true,chipTempC:Number((46.2+Math.sin(Date.now()/9000)*1.6).toFixed(1)),thermalLevel:0,fastBootHit:true,bootCanMs:4.1};
+      if(groups==='home-fast')return send({fast:homeFast,...(u.searchParams.has('slow')?{slow:homeSlow}:{}),board:boardPill});
+      if(groups==='heartbeat')return send({ok:true,board:boardPill});
       if(groups==='home-slow')return send(homeSlow);
       if(groups==='lab-lite')return send({r79,alc:{alcValid:true,alcRaw:apActive?8:0,alcAgeMs:10,lane239Valid:true,lane239AgeMs:14,leftLaneExists:1,leftLineUsageRaw:2,leftForkRaw:0,rightLaneExists:1,rightLineUsageRaw:2,rightForkRaw:0},dmsNag:driverMonitoring});
-      if(groups==='settings-lite')return send({system:{fwVersion:'v3.43.0-Ultra (模拟)'},blink:{delayMs:300},summon:{sessionActive:false},s3xy,lab3f8:{alcMode:0},r79});
-      if(groups==='system')return send({system:{fwVersion:'v3.43.0-Ultra (模拟)'}});
+      if(groups==='settings-lite')return send({system:{fwVersion:'v3.44.0-Ultra (模拟)'},blink:{delayMs:300},summon:{sessionActive:false},s3xy,lab3f8:{alcMode:0},r79});
+      if(groups==='system')return send({system:{fwVersion:'v3.44.0-Ultra (模拟)'}});
       return send({});
     }
     return send({ok:true});
@@ -1024,7 +1034,7 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
 <div class="app">
 
 
-<header class="globaltop"><div class="logo">P4-CAN Ultra <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;vertical-align:middle">Freedom404</span></div><div class="live" data-conn="">正在连接…</div></header>
+<header class="globaltop"><div class="logo">P4-CAN Ultra <span style="display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;letter-spacing:.04em;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;vertical-align:middle">Freedom404</span></div><div style="display:flex;align-items:center;gap:8px"><button id="hdrChipTemp" type="button" title="ESP32-P4 芯片温度 · 点击查看系统健康与黑匣子" style="display:none;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.12);color:#10b981;font-size:11px;font-weight:750;font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.2">—</button><div class="live" data-conn="">正在连接…</div></div></header>
 <main class="page active" data-page="home">
 <section class="hero"><div class="modeRow"><span class="apStateDot"></span><span id="apModeLabel">自动辅助驾驶未开启</span></div><div class="mode" id="apMode">Standby</div><div class="modeSub" id="apModeSub">等待自动辅助驾驶启动。</div><div class="metrics" id="homeMetrics">
 <div class="metric"><div class="v" id="torque">—</div><div class="k" id="homeNagSignalLabel">原厂扭矩（Nm）</div></div>
@@ -1090,6 +1100,7 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
 <div class="listrow clickable" data-panel="panelUltraStrobe"><div><div class="listkey">远光频闪 (Strobe)</div><div class="listdesc">0x249 70ms 爆闪 · 支持短拉+长拉 / 三连拉触发</div></div><span class="chev">›</span></div>
 <div class="listrow clickable" data-panel="panelUltraWifi"><div><div class="listkey">Wi-Fi 节能休眠</div><div class="listdesc">空闲自动休眠降温 · 下次上电自动恢复</div></div><span class="chev">›</span></div>
 <div class="listrow clickable" data-panel="panelUltraInsp"><div><div class="listkey">中文 CAN 抓包分析</div><div class="listdesc">35+ 常用 ID 中文名 · 变化字节高亮 · CSV 导出</div></div><span class="chev">›</span></div>
+<div class="listrow clickable" data-panel="panelUltraBoardDiag"><div><div class="listkey">系统健康 &amp; 重启黑匣子</div><div class="listdesc">P4 芯片温度监控 · CAN 极速冷启动耗时 · 近 12 次重启黑匣子</div></div><div class="rowRight"><span class="value" id="uBoardRowVal">—</span><span class="chev">›</span></div></div>
 </section>
 <div class="sectionhead"><div class="sectiontitle">实验功能</div></div>
 <section class="card" id="experimentalSettingsCard">
@@ -1392,6 +1403,10 @@ html[data-theme="dark"] #t2PreviewControls :is(.previewApChoices,.previewModelCh
 <section class="panel" id="panelUltraWinkWiper"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero">眨眼致谢 &amp; AP 关雨刮</div><div class="panelSub">左右转向灯交替“眨眼”礼貌致谢，以及在 AP 期间屏蔽晴天自动雨刮误触发。</div>
 <section class="card"><div class="body" style="padding:16px 14px 4px"><button class="btn primary full" id="uWinkGo" style="background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-size:13px;padding:14px">😉 左右眨眼致谢（左 → 右交替）</button></div><div class="labControlRow"><div><div class="labControlTitle">眨眼轮数</div><div class="labControlSub">每轮 = 左闪 1 下 + 右闪 1 下，结束自动关灯</div></div><select class="selectArrow labSelect" id="uWinkCyc"><option value="1">1 轮（左→右）</option><option value="2" selected>2 轮（左→右→左→右）</option><option value="3">3 轮（6 拍）</option></select></div><div class="labControlRow"><div><div class="labControlTitle">交替节奏</div><div class="labControlSub">每边亮起间隔，推荐 650 ms 完整闪一下再切换另一边</div></div><select class="selectArrow labSelect" id="uWinkMs"><option value="450">轻快 (450 ms)</option><option value="650" selected>标准眨眼 (650 ms)</option><option value="850">舒缓 (850 ms)</option></select></div><div class="body"><div class="r"><span>眨眼状态 / 累计次数</span><span id="uWinkState">—</span></div></div></section>
 <section class="card"><div class="labControlRow"><div><div class="labControlTitle">AP 下强制关闭自动雨刮</div><div class="labControlSub">拦截 BODY 0x3E9 DAS_wiperSpeed，告别晴天干刮（手动按雨刮键自动让位 20 秒）</div></div><label class="toggle"><input id="uWiperOff" type="checkbox"/><span class="track"></span></label></div><div class="labControlRow"><div><div class="labControlTitle">全天候抑制自动雨刮</div><div class="labControlSub">关闭时仅在 AP 开启期间拦截</div></div><label class="toggle"><input id="uWiperAll" type="checkbox"/><span class="track"></span></label></div><div class="body"><div class="r"><span>拦截状态 / 车端请求档位</span><span id="uWiperState">—</span></div><div class="r"><span>累计已拦截晴天误刮</span><span id="uWiperCnt">0 次</span></div></div><div class="softNote" id="uWwStatus" role="status">正在载入…</div></section></div></section>
+<section class="panel" id="panelUltraBoardDiag"><div class="panelin"><div class="paneltop"><button aria-label="返回" class="backbtn">‹</button><div class="paneltitle">设置</div></div><div class="panelHero" style="display:flex;align-items:center;justify-content:space-between"><span>系统健康 &amp; 黑匣子</span><span id="uBoardThermBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(16,185,129,.15);color:#10b981;letter-spacing:0">—</span></div><div class="panelSub">ESP32-P4 片内硬件温感（自动宽温换挡 -10~100°C）、CAN-First 极速冷启动遥测与近 12 次持久重启黑匣子。</div>
+<section class="card" style="padding:16px 14px"><div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px"><div><div style="font-size:11px;color:var(--muted);font-weight:600">ESP32-P4 芯片实时温度</div><div id="uBoardTemp" style="font-size:34px;font-weight:850;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px">—</div></div><div style="text-align:right;font-size:11px;color:var(--muted);line-height:1.65;font-variant-numeric:tabular-nums"><div>本次峰值 <b id="uBoardPeak" style="color:var(--ink)">—</b></div><div>温感量程 <b id="uBoardRange" style="color:var(--ink)">—</b></div></div></div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding-top:12px;margin-top:12px;border-top:1px solid var(--line);text-align:center"><div><div style="font-size:10px;color:var(--muted)">当前内部堆</div><div id="uBoardHeap" style="font-size:14px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums">—</div></div><div><div style="font-size:10px;color:var(--muted)">最低剩余堆</div><div id="uBoardMinHeap" style="font-size:14px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums">—</div></div><div><div style="font-size:10px;color:var(--muted)">累计启动</div><div id="uBoardBoots" style="font-size:14px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums">—</div></div></div><div class="body" style="padding:10px 0 0"><div class="r"><span>本次运行 / 可用 PSRAM</span><span id="uBoardUptime">—</span></div></div></section>
+<section class="card"><div class="labControlRow"><div><div class="labControlTitle">CAN-First 极速冷启动</div><div class="labControlSub">单条 CRC32 快照优先拉起三路 TWAI 与 0x331 抢发</div></div><span id="uBoardBootMode" style="font-size:11px;font-weight:750;padding:4px 10px;border-radius:999px;background:rgba(14,165,233,.15);color:#0ea5e9;white-space:nowrap">—</span></div><div class="body"><div class="r"><span>CAN 控制器上线耗时</span><span id="uBoardCanMs" style="font-weight:750;font-variant-numeric:tabular-nums">—</span></div><div class="r"><span>0x331 首帧抢发耗时</span><span id="uBoardPrimeMs" style="font-variant-numeric:tabular-nums">—</span></div><div class="r"><span>本次复位原因</span><span id="uBoardReason">—</span></div></div></section>
+<section class="card"><div class="labControlRow"><div><div class="labControlTitle">重启黑匣子（最近 12 次）</div><div class="labControlSub">通过 RTC 断电前快照记录异常重启前的时长、芯片温度与堆内存</div></div><button class="btn" id="uBoardClear" style="padding:6px 12px;font-size:12px">清空记录</button></div><div id="uBoardLogList" style="padding:4px 14px 14px;display:flex;flex-direction:column;gap:8px"><div class="softNote">正在载入黑匣子记录…</div></div><div class="softNote" id="uBoardStatus" role="status">正在载入…</div></section></div></section>
 <div id="ultraHudOverlay" style="display:none;position:fixed;inset:0;z-index:999;background:#000;color:#fff;flex-direction:column;justify-content:space-between;padding:max(14px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));user-select:none;font-family:-apple-system,BlinkMacSystemFont,sans-serif">
 <div style="display:flex;align-items:center;gap:12px"><span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,#0ea5e9,#2563eb);letter-spacing:.05em">Freedom404 HUD</span><div style="flex:1;position:relative;height:10px;border-radius:999px;background:#18181b;overflow:hidden;border:1px solid #27272a"><div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#52525b"></div><div id="hudPwrBar" style="position:absolute;top:0;bottom:0;left:50%;width:0;border-radius:999px;background:#0ea5e9;transition:all .2s linear"></div></div><span id="hudPwrVal" style="font-size:14px;font-weight:800;min-width:76px;text-align:right;font-variant-numeric:tabular-nums">0.0 kW</span></div>
 <div style="flex:1;display:grid;grid-template-columns:1fr 2fr 1fr;align-items:center;gap:10px;min-height:0">
@@ -1874,6 +1889,70 @@ if($('uWinkCyc'))$('uWinkCyc').onchange=()=>postUltraWw('winkCycles='+$('uWinkCy
 if($('uWinkMs'))$('uWinkMs').onchange=()=>postUltraWw('winkStepMs='+$('uWinkMs').value);
 if($('uWiperOff'))$('uWiperOff').onchange=()=>postUltraWw('wiperOff='+($('uWiperOff').checked?1:0));
 if($('uWiperAll'))$('uWiperAll').onchange=()=>postUltraWw('wiperAlways='+($('uWiperAll').checked?1:0));
+function renderHeaderChipTemp(b){
+  if(!b)return;
+  const pill=$('hdrChipTemp'),rv=$('uBoardRowVal');
+  if(b.tempValid){
+    const t=Number(b.chipTempC),lvl=Number(b.thermalLevel)||0;
+    const fg=lvl>=2?'#ef4444':lvl===1?'#f59e0b':'#10b981';
+    const bg=lvl>=2?'rgba(239,68,68,.15)':lvl===1?'rgba(245,158,11,.15)':'rgba(16,185,129,.12)';
+    const bd=lvl>=2?'rgba(239,68,68,.4)':lvl===1?'rgba(245,158,11,.4)':'rgba(16,185,129,.35)';
+    if(pill){pill.style.display='inline-flex';pill.textContent=t.toFixed(1)+'°C';pill.style.color=fg;pill.style.background=bg;pill.style.borderColor=bd;}
+    if(rv)rv.textContent=t.toFixed(1)+'°C'+(b.bootCanMs?(' · '+(b.fastBootHit?'⚡':'')+Number(b.bootCanMs).toFixed(1)+'ms'):'');
+  }else if(rv&&b.bootCanMs){
+    rv.textContent=(b.fastBootHit?'⚡':'')+Number(b.bootCanMs).toFixed(1)+'ms';
+  }
+}
+function renderUltraBoardDiag(s){
+  if(!s)return;
+  renderHeaderChipTemp({tempValid:s.tempValid,chipTempC:s.chipTempC,thermalLevel:s.thermalLevel,fastBootHit:s.fastBootHit,bootCanMs:(Number(s.bootCanUs)||0)/1000});
+  const lvl=Number(s.thermalLevel)||0;
+  const tb=$('uBoardThermBadge');
+  if(tb){
+    tb.textContent=!s.tempValid?'温感未就绪':lvl>=2?'高温告警':lvl===1?'偏热运行':'温度正常';
+    tb.style.color=!s.tempValid?'var(--muted)':lvl>=2?'#ef4444':lvl===1?'#f59e0b':'#10b981';
+    tb.style.background=!s.tempValid?'rgba(148,163,184,.16)':lvl>=2?'rgba(239,68,68,.16)':lvl===1?'rgba(245,158,11,.16)':'rgba(16,185,129,.15)';
+  }
+  const elT=$('uBoardTemp');
+  if(elT){elT.textContent=s.tempValid?(Number(s.chipTempC).toFixed(1)+' °C'):'—';elT.style.color=!s.tempValid?'var(--muted)':lvl>=2?'#ef4444':lvl===1?'#f59e0b':'#10b981';}
+  if($('uBoardPeak'))$('uBoardPeak').textContent=s.tempValid?(Number(s.chipPeakC).toFixed(1)+' °C'):'—';
+  if($('uBoardRange'))$('uBoardRange').textContent=s.tempRange||'—';
+  if($('uBoardHeap'))$('uBoardHeap').textContent=(s.freeHeapKb||0)+' KB';
+  if($('uBoardMinHeap'))$('uBoardMinHeap').textContent=(s.minFreeHeapKb||0)+' KB';
+  if($('uBoardBoots'))$('uBoardBoots').textContent=(s.bootCount||0)+' 次';
+  if($('uBoardUptime'))$('uBoardUptime').textContent=fmtUptime(s.uptimeSec)+' · '+((Number(s.psramFreeKb)||0)/1024).toFixed(1)+' MB';
+  const bm=$('uBoardBootMode');
+  if(bm){
+    bm.textContent=s.fastBootHit?'⚡ 极速快照命中':(s.snapshotReady?'标准启动 · 快照已建':'标准全量启动');
+    bm.style.color=s.fastBootHit?'#10b981':'#0ea5e9';
+    bm.style.background=s.fastBootHit?'rgba(16,185,129,.15)':'rgba(14,165,233,.15)';
+  }
+  const canMs=(Number(s.bootCanUs)||0)/1000,primeMs=(Number(s.bootPrimeUs)||0)/1000;
+  if($('uBoardCanMs'))$('uBoardCanMs').textContent=canMs>0?(canMs.toFixed(1)+' ms'):'—';
+  if($('uBoardPrimeMs'))$('uBoardPrimeMs').textContent=(s.bootPrimeOk&&primeMs>0)?(primeMs.toFixed(1)+' ms · 已抢发✓'):'未触发（未开启或无缓存帧）';
+  if($('uBoardReason'))$('uBoardReason').textContent=(s.resetReasonName||'—')+' (#'+(s.resetReasonCode??0)+')';
+  const list=$('uBoardLogList');
+  if(list){
+    const recs=s.records||[];
+    if(!recs.length){list.innerHTML='<div class="softNote">暂无黑匣子重启记录。</div>';}
+    else{
+      list.innerHTML=recs.map(r=>{
+        const sev=Number(r.severity)||0;
+        const c=sev>=2?'#ef4444':sev===1?'#f59e0b':'#10b981';
+        const bg=sev>=2?'rgba(239,68,68,.09)':sev===1?'rgba(245,158,11,.09)':'rgba(16,185,129,.08)';
+        const fastTag=r.fastBoot?'⚡极速':'标准';
+        const canTxt=r.canMs!=null?('CAN '+Number(r.canMs).toFixed(1)+'ms'):'未启 CAN';
+        const primeTxt=r.primeOk&&r.primeMs!=null?(' · 0x331 '+Number(r.primeMs).toFixed(1)+'ms'):'';
+        const prevLine=r.prevValid?('重启前：运行 '+fmtUptime(r.prevUptimeSec)+' · 芯片 '+(r.prevTempC!=null?(Number(r.prevTempC).toFixed(1)+'°C'):'—')+' · 堆 '+r.prevHeapKb+'KB'):'冷启动上电（无上一轮断电前残留态）';
+        return '<div style="padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:'+bg+'"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span style="font-size:12px;font-weight:750;color:'+c+'">#'+r.seq+' · '+esc(r.reason)+'</span><span style="font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums">'+fastTag+' · '+canTxt+primeTxt+'</span></div><div style="font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums">'+prevLine+' · 本次堆 '+r.curHeapKb+'KB</div></div>';
+      }).join('');
+    }
+  }
+  if($('uBoardStatus'))$('uBoardStatus').textContent='已就绪 · 自动每 2 秒采样片内温感与 RTC 断电快照';
+}
+async function fetchUltraBoardDiag(){try{renderUltraBoardDiag(await jget('/api/ultra/board/stats'));}catch(e){if($('uBoardStatus'))$('uBoardStatus').textContent='控制器不可用';}}
+if($('hdrChipTemp'))$('hdrChipTemp').onclick=()=>openPanel('panelUltraBoardDiag');
+if($('uBoardClear'))$('uBoardClear').onclick=async()=>{if(!confirm('清空重启黑匣子历史记录？'))return;try{const s=await featurePostJson('/api/ultra/board/clear');renderUltraBoardDiag(s);if($('uBoardStatus'))$('uBoardStatus').textContent='已清空历史记录';}catch(e){if($('uBoardStatus'))$('uBoardStatus').textContent='清空失败';}};
 let fsdSettingsSaved=null,fsdSettingsBusy=false,fsdSettingsGeneration=0;
 function renderFsdSettings(s){
  $('fsdSuspendAp').disabled=fsdSettingsBusy||!s;$('fsdSuspendAp').checked=!!s?.suspendDuringAp;
@@ -2584,12 +2663,12 @@ async function fetchHomeSnapshot(forceSlow=false){
   try{
     const includeSlow=forceSlow||Date.now()-homeSlowLast>=2000;
     let url='/api/snapshot?groups=home-fast';if(includeSlow)url+='&slow=1';
-    const s=await jget(url);renderHomeFast(s?.fast||{});if(s?.slow){renderHomeSlow(s.slow);homeSlowLast=Date.now()}
+    const s=await jget(url);renderHomeFast(s?.fast||{});if(s?.slow){renderHomeSlow(s.slow);homeSlowLast=Date.now()}if(s?.board)renderHeaderChipTemp(s.board);
   }catch(e){}finally{pageSnapshotBusy=false}
 }
 
 async function fetchSettingsSnapshot(){const s=await fetchPageSnapshot('settings-lite');if(s){renderSettingsLite(s);settingsLiteValid=true}}
-async function fetchHeartbeat(){await fetchPageSnapshot('heartbeat')}
+async function fetchHeartbeat(){const s=await fetchPageSnapshot('heartbeat');if(s?.board)renderHeaderChipTemp(s.board)}
 // Actions/Thermal UI ported from the supplied 3dfx v3.29.2 秒ource.
 let preheatSaved=null,preheatSaving=false,preheatAltPhase=false;
 /* The live gate the engine is waiting on, in the strip's own words. Only the
@@ -2945,6 +3024,7 @@ function pollTick(force=false){
   else if(p==='panelUltraInsp')pollDue('ultraInsp',700,fetchUltraInsp,now,force);
   else if(p==='panelUltraDrag')pollDue('ultraDrag',300,fetchUltraDrag,now,force);
   else if(p==='panelUltraWinkWiper')pollDue('ultraWw',600,fetchUltraWinkWiper,now,force);
+  else if(p==='panelUltraBoardDiag')pollDue('ultraBoard',1500,fetchUltraBoardDiag,now,force);
   else if(p==='panelFsd'){pollDue('fsdSettings',800,fetchFsdSettings,now,force);}
   else if(p==='panelContinuousAp')pollDue('continuousAp',800,fetchContinuousAp,now,force);
   else if(p==='panelVisionControl')pollDue('visionControl',800,fetchVisionControlLab,now,force);

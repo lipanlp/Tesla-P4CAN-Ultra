@@ -3728,6 +3728,7 @@ static void httpProfileSelect() {
     server.send(500, "application/json", "{\"ok\":false,\"error\":\"profile NVS write failed\"}");
     return;
   }
+  ultraFastBootInvalidate();
   server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
   delay(300);
   restartP4CanSafely();
@@ -3996,6 +3997,7 @@ static void httpCanGpioSet() {
     httpCanGpioFailure(500, p4CanGpioLastError);
     return;
   }
+  ultraFastBootInvalidate();
   server.send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
   delay(250);
   restartP4CanSafely();
@@ -4017,6 +4019,7 @@ static bool resetFirmwareSettingsPreserveProfileAndBle() {
     if (!P4_CAN_DIAG_NVS_WRITE(5, p.clear())) ok = false;
     p.end();
   }
+  ultraFastBootInvalidate();
   return ok;
 }
 
@@ -4679,6 +4682,8 @@ static void httpUltraHudStats(){ultraWifiTouch();server.send(200,"application/js
 static void httpUltraDragStats(){ultraWifiTouch();server.send(200,"application/json",ultraDragStatsJson());}
 static void httpUltraDragControl(){ultraWifiTouch();ultraDragControl(server.arg("action"));server.send(200,"application/json",ultraDragStatsJson());}
 static void httpUltraWinkWiperStats(){ultraWifiTouch();server.send(200,"application/json",ultraWinkWiperStatsJson());}
+static void httpUltraBoardStats(){ultraWifiTouch();server.send(200,"application/json",ultraBoardStatsJson());}
+static void httpUltraBoardClear(){ultraWifiTouch();(void)ultraBoardClearLog();server.send(200,"application/json",ultraBoardStatsJson());}
 static void httpUltraWinkWiperUpdate(){
   ultraWifiTouch();
   const String act=server.arg("action");
@@ -6410,6 +6415,8 @@ static void httpSnapshot() {
     server.sendContent("{\"fast\":");
     server.sendContent(homeFastSnapshotToJson());
     if (includeSlow) { server.sendContent(",\"slow\":"); server.sendContent(homeSlowSnapshotToJson()); }
+    server.sendContent(",\"board\":");
+    server.sendContent(ultraBoardPillJson());
     server.sendContent("}");
     server.sendContent("");
     return;
@@ -6426,7 +6433,10 @@ static void httpSnapshot() {
   }
   if (groups == "heartbeat") {
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "application/json", "{\"ok\":true}");
+    String hb = "{\"ok\":true,\"board\":";
+    hb += ultraBoardPillJson();
+    hb += "}";
+    server.send(200, "application/json", hb);
     return;
   }
   if (groups == "home-lite") {
@@ -6680,6 +6690,8 @@ static void webTask(void *arg) {
   server.on("/api/wifi/apply", HTTP_POST, httpWifiApply);
   server.on("/api/ota/status", HTTP_GET, httpOtaStatus);
   server.on("/update", HTTP_POST, httpOtaFinish, httpOtaUpload);
+  server.on("/api/ultra/board/stats", HTTP_GET, httpUltraBoardStats);
+  server.on("/api/ultra/board/clear", HTTP_POST, httpUltraBoardClear);
 
   if (!vehicleProfileSetupMode && !vehicleProfileNvsError) {
     server.on("/api/lighting/stats",HTTP_GET,httpLightingStats);

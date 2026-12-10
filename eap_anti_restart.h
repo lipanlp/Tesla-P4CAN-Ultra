@@ -79,6 +79,8 @@ static void eapNrLoad() {
   eapNrPersisted = true;  // already on disk: do not rewrite this power cycle
 }
 
+static bool ultraFastBootSave();
+
 static void eapNrPersistFrame() {
   if (eapNrPersisted || !eapNrFrameValid || eapNrFrameLen < 1u || eapNrFrameLen > 8u) return;
   char hex[17];
@@ -90,7 +92,10 @@ static void eapNrPersistFrame() {
   if (!p.begin(EAP_NR_NS, false)) return;
   const size_t n = p.putString(EAP_NR_KEY_FRAME, hex);
   p.end();
-  if (n > 0) eapNrPersisted = true;
+  if (n > 0) {
+    eapNrPersisted = true;
+    (void)ultraFastBootSave();
+  }
 }
 
 static bool eapNrSetEnabled(bool on) {
@@ -115,6 +120,7 @@ static bool eapNrSetEnabled(bool on) {
     }
   }
   xSemaphoreGive(canTxBarrierMutex);
+  if (saved) (void)ultraFastBootSave();
   return saved;
 }
 

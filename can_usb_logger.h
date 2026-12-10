@@ -22,12 +22,15 @@ static bool canUsbPassive() {
 static bool canUsbTxHeld() {
   return canUsbPassive() || __atomic_load_n(&canUsbTransitionHeld, __ATOMIC_ACQUIRE);
 }
+static void ultraFastBootInvalidate();
+
 static bool canUsbSaveMode(bool passive) {
   Preferences prefs;
   if (!prefs.begin("usblog", false)) return false;
   const bool ok = P4_CAN_DIAG_NVS_WRITE(6, prefs.putBool("passive", passive)) == 1 &&
                   prefs.getBool("passive", !passive) == passive;
   prefs.end();
+  if (ok) ultraFastBootInvalidate();
   return ok;
 }
 static void canUsbLoadMode() {
