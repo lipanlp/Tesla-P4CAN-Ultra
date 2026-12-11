@@ -37,6 +37,7 @@ static uint8_t           eapNrFrame[8] = {};
 static volatile uint8_t  eapNrFrameLen = 0;
 static volatile bool     eapNrFrameValid = false;
 static volatile bool     eapNrPersisted = false;
+static volatile bool     eapNrPersistPending = false;
 static volatile bool     eapNrBootPrimeOk = false;
 static volatile uint32_t eapNrStockRx = 0;
 static volatile uint32_t eapNrStockMs = 0;
@@ -94,7 +95,14 @@ static void eapNrPersistFrame() {
   p.end();
   if (n > 0) {
     eapNrPersisted = true;
+    eapNrPersistPending = false;
     (void)ultraFastBootSave();
+  }
+}
+
+static void eapNrServicePersistInLoop() {
+  if (eapNrPersistPending && !eapNrPersisted) {
+    eapNrPersistFrame();
   }
 }
 
@@ -185,13 +193,18 @@ static void eapNrObserve331(uint8_t bus, uint32_t id, uint8_t dlc,
   portENTER_CRITICAL(&serviceSettingsMux);
   const bool persist = chinaRestoreEnabled && eapNrEnabled;
   portEXIT_CRITICAL(&serviceSettingsMux);
-  if (persist) eapNrPersistFrame();
+  // Defer NVS flash write out of the Core 1 CAN RX hot path to prevent cache stalls.
+  if (persist) {
+    eapNrPersisted = false;
+    eapNrPersistPending = true;
+  }
 }
 
 // High-priority continuous replay tick: called at the top of CAN-B service loop.
-//   - First 5 s after power-on: 20 Hz (50 ms) boot prime burst.
-//   - After 5 s: continuous 10 Hz (100 ms) reinforcement while awake so MCU's
-//     0x331 RX buffer stays overwhelmingly 0x1B even while sitting in P-gear.
+//   - First 5 s after power-on OR while parked in P-gear: 20 Hz (50 ms) high-priority
+//     reinforcement so MCU's 0x331 mailbox stays saturated with 0x1B (prevents P-gear
+//     config-mismatch reboots).
+//   - While driving in D/R: 10 Hz (100 ms) steady reinforcement.
 static void eapNrTick() {
   portENTER_CRITICAL(&serviceSettingsMux);
   const bool active = chinaRestoreEnabled && eapNrEnabled;
@@ -200,7 +213,8 @@ static void eapNrTick() {
 
   const uint32_t now = (uint32_t)millis();
   const uint32_t elapsed = eapNrArmedMs ? (uint32_t)(now - eapNrArmedMs) : 0u;
-  const uint32_t periodMs = elapsed < EAP_NR_FAST_WINDOW_MS
+  const bool parkedFast = gateParked;
+  const uint32_t periodMs = (elapsed < EAP_NR_FAST_WINDOW_MS || parkedFast)
       ? EAP_NR_FAST_PERIOD_MS : EAP_NR_PERIOD_MS;
   if (eapNrLastReplayMs && (uint32_t)(now - eapNrLastReplayMs) < periodMs) return;
 

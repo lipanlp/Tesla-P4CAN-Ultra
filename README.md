@@ -1,14 +1,15 @@
-# Tesla-P4CAN-Ultra (`v3.45.0-Ultra`)
+# Tesla-P4CAN-Ultra (`v3.46.0-Ultra`)
 
 > **Freedom404** · Developer: **lipanlp**
 > 基于 ESP32-P4 + 3× SN65HVD230（原生三路 TWAI CAN）的特斯拉车控与辅助驾驶增强固件。
 
 ---
 
-## 核心功能与本版强化（v3.45.0-Ultra）
+## 核心功能与本版强化（v3.46.0-Ultra）
 
-1. **Ultra 专属强化套件（v3.45.0-Ultra · 智能蓝牙氛围灯 CAN 联动版）**
-   - **智能 CAN 联动蓝牙氛围灯**（`ultra_ambient_ble.h`）：ESP32-P4/C5 作为 BLE 主机直连第三方 XCP / `LED-*` / `0xFFE0/0xFFE1`（兼容 `0xFFF0/0xFFF3`）车载氛围灯，免手机小程序上电自动接管；网页支持 1600 万色调色盘、7 大精选主题、亮度/流光模式（`0x88–0x8D`）/速度 NVS 断电记忆与一键 **「临时释放蓝牙」**；支持 **AP/NOA 冰蓝科技青、地板电赛道红/强回收翡翠绿、转向与眨眼闪绿、P 挡暖白迎宾/R 挡警戒橙、CAN 休眠自动熄灯** 五大独立实时联动。
+1. **Ultra 专属强化套件（v3.46.0-Ultra · 多协议蓝牙氛围灯 & P 挡防重启强化版）**
+   - **智能 CAN 联动蓝牙氛围灯（支持 LED BLE + LED DMX 全系）**（`ultra_ambient_ble.h`）：ESP32-P4/C5 作为 BLE 主机直连第三方 **LED BLE / XCP (`7E ... EF`)**、**LED DMX 00/01/03 (`7B FF ... BF`)** 及 **LED DMX 02/04 (`7B ... BF`)** 车载氛围灯（`0xFFE0/0xFFE1` 与 `0xFFF0/0xFFF3`），支持按设备名自动识别协议与手动切换；网页支持 1600 万色调色盘、7 大精选主题、亮度/流光模式/速度 NVS 断电记忆与一键 **「临时释放蓝牙」**；支持 **AP/NOA 冰蓝科技青、地板电赛道红/强回收翡翠绿、转向与眨眼闪绿、P 挡暖白迎宾/R 挡警戒橙、CAN 休眠自动熄灯** 五大独立实时联动。
+   - **P 挡防重启与 BLE 栈稳定性加固**（`service_settings.h` / `eap_anti_restart.h` / `ultra_ambient_ble.h`）：`0x331` 即时回显改用 2 ms 有界等待避免丢帧、P 挡下强化 20 Hz 补发并将 NVS 持久化移出 CAN 接收热路径；氛围灯 BLE 任务栈扩容至 10 KB 并加严断连防竞态保护。
    - **CAN-First 极速冷启动快照**（`ultra_fast_boot.h`）：将车型、CAN GPIO、USB 被动模式与 `0x331` 免重启缓存打包为单条带 `FW_VERSION` 哈希 + IEEE CRC32 校验的 NVS 快照；冷启动跳过启动死等与 Wi-Fi/BLE 前置初始化，**约 3–8 ms 拉起三路原生 TWAI CAN 控制器并立即抢发 `0x331`**，同时保留完整 NVS 配置校验与安全模式回退。
    - **ESP32-P4 芯片热监控 & 重启黑匣子**（`ultra_board_diag.h`）：调用 ESP32-P4 片内硬件温度传感器并支持 `-10~80°C` / `20~100°C` 自动宽温换挡；顶栏常驻实时芯片温度徽章，点击直达 **「系统健康 & 重启黑匣子」** 面板；通过 `RTC_NOINIT_ATTR` 断电前快照持久化记录最近 12 次重启原因、上次运行时长、异常前芯片温度与堆内存以及冷启动 CAN 上线耗时。
    - **全屏 HUD 副屏仪表盘**（`ultra_hud_drag.h`）：手机横屏 OLED 纯黑防眩光液晶仪表，5 Hz 零延迟显示车速、P/R/N/D 挡位、当前驾驶模式（舒适/运动/狂暴）、左右转向灯、双向充放电能量条、AP/NOA 光环、SOC/电芯温度，内置常亮 WakeLock 与一键「左右眨眼」按钮。
@@ -60,7 +61,7 @@
 ## 成品固件与编译
 
 ### 直接刷入成品 OTA 固件
-* `firmware/Tesla-P4CAN-Ultra-v3.45.0-zhCN-C5-ota.bin`：适用于 **ESP32-P4 (rev v3.x) + ESP32-C5**（32MB Flash）的中文版网页 OTA 升级包。
+* `firmware/Tesla-P4CAN-Ultra-v3.46.0-zhCN-C5-ota.bin`：适用于 **ESP32-P4 (rev v3.x) + ESP32-C5**（32MB Flash）的中文版网页 OTA 升级包。
 * 刷入方式：P 挡连接模块热点 `P4-CAN-XXXX` → 浏览器访问 `http://192.168.4.1` → **`设置 → 固件更新`** → 上传 `.bin` 即可自动重启完成升级。
 
 ### 从源码编译（Arduino-ESP32 `3.3.12`）

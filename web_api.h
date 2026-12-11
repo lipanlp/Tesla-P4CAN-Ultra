@@ -4689,6 +4689,7 @@ static void httpUltraAmbientScan(){ultraWifiTouch();uAmbScanRequested=true;serve
 static void httpUltraAmbientUpdate(){
   ultraWifiTouch();
   bool hasEn=false, vEn=false, hasPwr=false, vPwr=false, hasRel=false, vRel=false;
+  bool hasProto=false; uint8_t vProto=0;
   bool hasMode=false; uint8_t vMode=0;
   bool hasCol=false; uint8_t vR=0, vG=0, vB=0;
   bool hasBri=false; uint8_t vBri=70;
@@ -4702,6 +4703,7 @@ static void httpUltraAmbientUpdate(){
   if(server.hasArg("enabled")&&httpBoolArg("enabled",vEn)) hasEn=true;
   if(server.hasArg("power")&&httpBoolArg("power",vPwr)) hasPwr=true;
   if(server.hasArg("release")&&httpBoolArg("release",vRel)) hasRel=true;
+  if(server.hasArg("proto")){ vProto=(uint8_t)constrain(server.arg("proto").toInt(),0,3); hasProto=true; }
   if(server.hasArg("mode")){ vMode=(server.arg("mode").toInt()==1)?1u:0u; hasMode=true; }
   if(server.hasArg("color")){
     String hx=server.arg("color"); hx.trim();
@@ -4737,8 +4739,8 @@ static void httpUltraAmbientUpdate(){
     }
   }
 
-  const bool saveNeeded=hasEn||hasPwr||hasMode||hasCol||hasBri||hasEff||hasSpd||hasAp||hasKd||hasTrn||hasGr||hasSlp||doUnbind||hasBind;
-  const bool preview=hasMode||hasCol||hasBri||hasEff||hasSpd;
+  const bool saveNeeded=hasEn||hasPwr||hasProto||hasMode||hasCol||hasBri||hasEff||hasSpd||hasAp||hasKd||hasTrn||hasGr||hasSlp||doUnbind||hasBind;
+  const bool preview=hasProto||hasMode||hasCol||hasBri||hasEff||hasSpd;
   const bool needReconn=doUnbind||hasBind;
   const uint32_t previewUntil=(uint32_t)millis()+6000u;
 
@@ -4746,6 +4748,7 @@ static void httpUltraAmbientUpdate(){
   if(hasEn){ uAmbEnabled=vEn; if(vEn) uAmbReleased=false; }
   if(hasPwr) uAmbPower=vPwr;
   if(hasRel) uAmbReleased=vRel;
+  if(hasProto) uAmbProtoCfg=vProto;
   if(hasMode) uAmbMode=vMode;
   if(hasCol){ uAmbR=vR; uAmbG=vG; uAmbB=vB; uAmbMode=0u; }
   if(hasBri) uAmbBri=vBri;
